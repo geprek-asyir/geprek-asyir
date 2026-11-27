@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rute Tausil – Geprek Asyir</title>
+<style>
+:root{--bg:#f6e7cb;--card:#fdf8f0;--tx:#2b2220;--mut:#7a6a5f;--red:#c90106;--dred:#8b050b;--gold:#edb66d;--bd:#e8d3ae;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1614;--card:#2a201d;--tx:#f3e9dc;--mut:#b9a898;--red:#ef4a4f;--dred:#f2a3a5;--gold:#edb66d;--bd:#4a3a34}}
+:root[data-theme="dark"]{--bg:#1d1614;--card:#2a201d;--tx:#f3e9dc;--mut:#b9a898;--red:#ef4a4f;--dred:#f2a3a5;--gold:#edb66d;--bd:#4a3a34}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:1.25rem;color:var(--dred);margin:0 0 2px}
+.sub{color:var(--mut);font-size:.85rem;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-weight:700;font-size:.8rem;margin-bottom:6px}
+textarea,input{width:100%;border:1px solid var(--bd);border-radius:10px;padding:10px;background:var(--bg);color:var(--tx);font:inherit;font-size:16px}
+textarea{min-height:170px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+button,.btn{border:0;border-radius:999px;padding:10px 16px;font-weight:700;font-size:.85rem;cursor:pointer;background:var(--red);color:#fff;text-decoration:none;display:inline-block}
+button.sec,.btn.sec{background:transparent;color:var(--dred);border:1px solid var(--bd)}
+.stop{border-left:5px solid var(--red)}
+.stop h3{margin:0 0 6px;font-size:1rem;color:var(--dred)}
+.num{display:inline-block;background:var(--red);color:#fff;border-radius:999px;width:26px;height:26px;text-align:center;line-height:26px;font-size:.85rem;margin-right:6px}
+.ord{padding:8px 0;border-top:1px dashed var(--bd);font-size:.9rem}
+.ord:first-of-type{border-top:0}
+.tag{font-size:.7rem;font-weight:700;background:var(--gold);color:#5a2a05;padding:2px 8px;border-radius:999px;margin-left:6px}
+.warn{color:var(--red);font-size:.8rem;font-weight:700}
+.mut{color:var(--mut);font-size:.8rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rute Tausil – Geprek Asyir</h1>
+  <p class="sub">Pentausil: salin pesan-pesan di grup yang mau diantar sekarang, lalu tempel di bawah.</p>
+
+  <div class="card">
+    <label for="start">Titik berangkat (warung): link Google Maps atau koordinat</label>
+    <input id="start" placeholder="contoh: 30.0626,31.3219 atau link Maps">
+    <div class="row"><button class="sec" id="btnGps" type="button">Pakai lokasiku sekarang</button></div>
+    <p class="mut" id="startInfo" style="margin:8px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <label for="input">Pesan dari grup WhatsApp (format bebas, yang penting ada nama dan lokasi)</label>
+    <textarea id="input" placeholder="Tempel pesan pesanan di sini..."></textarea>
+    <div class="row">
+      <button id="btnGo" type="button">Buat rute</button>
+      <button class="sec" id="btnClear" type="button">Bersihkan</button>
+    </div>
+  </div>
+
+  <div id="out"></div>
+</div>
+
+<script>
+var RADIUS_M = 40; // pesanan dalam jarak ini dianggap satu titik antar
+var $ = function(id){ return document.getElementById(id); };
+
+function esc(t){ return String(t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function clean(s){ return (s || '').replace(/\*/g, '').trim(); }
+function norm(s){ return clean(s).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff ]/g, '').replace(/\s+/g, ' '); }
+
+var URL_RE = /https?:\/\/[^\s<>"')]+/gi;
+var PREFIX = /^\s*(?:\[\d{1,2}[:.]\d{2}[^\]\n]*\]|\[?\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4},?\s+\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:[APap][Mm])?\]?\s*-?)\s*[^:\n]{1,40}:\s?/;
+var HEAD = /^\s*\*?(?:TAUSIL|DINE IN|TAKE AWAY)\*?\s*$/i;
+
+function field(block, name){
+  var m = block.match(new RegExp('^\\s*' + name + '\\s*:\\s*(.+)$', 'im'));
+  return m ? clean(m[1]) : '';
+}
+function okC(a, b){
+  var lat = parseFloat(a), lng = parseFloat(b);
+  return (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) ? { lat: lat, lng: lng } : null;
+}
+function locFrom(text){
+  if (!text) return null;
+  var urls = text.match(URL_RE) || [];
+  for (var i = 0; i < urls.length; i++) {
+    var u = urls[i];
+    try { u = decodeURIComponent(u); } catch (e) {}
+    var m = u.match(/[?&](?:q|ll|query|destination|daddr)=\s*(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/) ||
+            u.match(/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/) ||
+            u.match(/!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/);
+    if (m) { var c = okC(m[1], m[2]); if (c) return c; }
+  }
+  var b = text.match(/(-?\d{1,3}\.\d{4,})\s*,\s*(-?\d{1,3}\.\d{4,})/);
+  return b ? okC(b[1], b[2]) : null;
+}
+function coordsFrom(t){ return locFrom(t); }
+function firstUrl(t){ var u = (t || '').match(URL_RE); return u ? u[0] : ''; }
+
+var TAIL = /^\s*-{5,}|\*(?:Makanan|Minuman|Tambahan)\s*:\*|^\s*Total\b|^\s*Pembayaran\b|^\s*(?:QRIS|Transfer)\b|^\s*Terimakasih|\(\d+\)\s*-\s*\*?\d+\s*LE/im;
+
+function splitMessages(text){
+  var lines = text.replace(/\r/g, '').split('\n'), msgs = [], cur = [];
+  var hasPrefix = lines.some(function(l){ return PREFIX.test(l); });
+  function push(){
+    var t = cur.join('\n'); cur = [];
+    if (!t.trim()) return;
+    var first = t.trim().split('\n')[0];
+    if (!hasPrefix && msgs.length && TAIL.test(t) && !HEAD.test(first)) msgs[msgs.length - 1] += '\n' + t;
+    else msgs.push(t);
+  }
+  lines.forEach(function(l){
+    if (hasPrefix) { if (PREFIX.test(l)) { push(); l = l.replace(PREFIX, ''); } }
+    else { if (!l.trim()) { push(); return; } if (HEAD.test(l)) push(); }
+    cur.push(l);
+  });
+  push();
+  return msgs;
+}
+
+function getName(t){
+  var n = field(t, 'Nama') || field(t, 'Atas nama') || field(t, 'Pemesan');
+  if (!n) {
+    var m = t.match(/\b(?:atas nama|a\/n|a\.n\.?|nama(?: pemesan)?)\b\s*[:\-]?\s*([^\n,;]{2,30})/i);
+    if (m) n = clean(m[1]);
+  }
+  return n;
+}
+
+function addrHint(t){
+  var ls = t.split('\n').map(function(l){ return clean(l.replace(URL_RE, '')); });
+  var i, j;
+  for (i = 0; i < ls.length; i++) {
+    if (/^alamat\b/i.test(ls[i])) {
+      var r = ls[i].replace(/^alamat\s*:?\s*/i, '');
+      if (r) return r.slice(0, 70);
+      for (j = i + 1; j < ls.length; j++) if (ls[j]) return ls[j].slice(0, 70);
+    }
+  }
+  for (i = 0; i < ls.length; i++) {
+    if (ls[i].length <= 80 && /\b(?:imar(?:ah|oh)|jalan|syari'?|wisma|asrama|hayy?)\b/i.test(ls[i])) return ls[i].slice(0, 70);
+  }
+  return '';
+}
+
+function build(t){
+  var tot = t.match(/^\s*Total[^:\n]*:\s*\*?([^\n*]+)/im);
+  var pay = field(t, 'Pembayaran');
+  if (!pay) { var pm = t.match(/^\s*(QRIS|Transfer)[^:\n]*:\s*(.+)$/im); if (pm) pay = pm[1]; }
+  return {
+    nama: getName(t), hint: addrHint(t),
+    area: field(t, 'Area'), imarah: field(t, 'Imarah'), jalan: field(t, 'Jalan'), note: field(t, 'Catatan'),
+    pay: pay, total: tot ? clean(tot[1]) : '',
+    c: locFrom(t), link: firstUrl(t),
+    web: /^\s*\*?TAUSIL\*?\s*$/im.test(t),
+    raw: clean(t.replace(URL_RE, '').replace(/\s+/g, ' ')).slice(0, 220)
+  };
+}
+
+function parse(text){
+  var msgs = splitMessages(text), orders = [], skipped = 0, pend = [], pcount = 0;
+  msgs.forEach(function(m){
+    var t = m.trim();
+    if (!t) return;
+    if (/^\s*\*?(?:DINE IN|TAKE AWAY)\*?\s*$/im.test(t)) { skipped++; return; }
+    if (!(locFrom(t) || firstUrl(t))) { pend.push(t); if (pend.length > 2) pend.shift(); pcount++; return; }
+    var isWeb = /^\s*\*?TAUSIL\*?\s*$/im.test(t);
+    orders.push(build(!isWeb && pend.length ? pend.join('\n') + '\n' + t : t));
+    pend = []; pcount = 0;
+  });
+  return { orders: orders, skipped: skipped, noLoc: pcount };
+}
+
+function dist(a, b){
+  var R = 6371000, r = Math.PI / 180;
+  var dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function group(orders){
+  var stops = [];
+  orders.forEach(function(o){
+    var key = norm(o.imarah) + '|' + norm(o.jalan);
+    var hit = null;
+    for (var i = 0; i < stops.length && !hit; i++) {
+      var s = stops[i];
+      if (o.c && s.c && dist(o.c, s.c) <= RADIUS_M) hit = s;
+      else if (!o.c && !s.c && key !== '|' && s.key === key) hit = s;
+    }
+    if (!hit) { hit = { orders: [], c: o.c, key: key, pts: [] }; stops.push(hit); }
+    hit.orders.push(o);
+    if (o.c) {
+      hit.pts.push(o.c);
+      hit.c = {
+        lat: hit.pts.reduce(function(a, p){ return a + p.lat; }, 0) / hit.pts.length,
+        lng: hit.pts.reduce(function(a, p){ return a + p.lng; }, 0) / hit.pts.length
+      };
+    }
+  });
+  return stops;
+}
+
+function sortRoute(stops, start){
+  var withC = stops.filter(function(s){ return s.c; });
+  var noC = stops.filter(function(s){ return !s.c; });
+  var res = [], cur = start || (withC[0] && withC[0].c);
+  var rest = withC.slice();
+  while (rest.length) {
+    var bi = 0;
+    for (var i = 1; i < rest.length; i++) if (dist(cur, rest[i].c) < dist(cur, rest[bi].c)) bi = i;
+    cur = rest[bi].c; res.push(rest.splice(bi, 1)[0]);
+  }
+  return res.concat(noC);
+}
+
+function pt(c){ return c.lat.toFixed(6) + ',' + c.lng.toFixed(6); }
+
+function routeUrl(stops, start){
+  var pts = stops.filter(function(s){ return s.c; });
+  if (!pts.length) return '';
+  var u = 'https://www.google.com/maps/dir/?api=1&travelmode=driving';
+  if (start) u += '&origin=' + pt(start);
+  u += '&destination=' + pt(pts[pts.length - 1].c);
+  if (pts.length > 1) u += '&waypoints=' + pts.slice(0, -1).slice(0, 9).map(function(s){ return pt(s.c); }).join('%7C');
+  return u;
+}
+
+var lastText = '';
+
+function render(){
+  var start = coordsFrom($('start').value);
+  var p = parse($('input').value);
+  var out = $('out');
+  if (!p.orders.length) {
+    out.innerHTML = '<div class="card warn">Belum ada pesanan dengan lokasi yang terbaca. Pastikan pelanggan mengirim lokasi lewat fitur Location WhatsApp.</div>';
+    return;
+  }
+  var stops = sortRoute(group(p.orders), start);
+  var html = '<div class="card"><b>' + p.orders.length + ' pesanan &rarr; ' + stops.length + ' titik antar</b>';
+  if (p.skipped) html += '<div class="mut">' + p.skipped + ' pesan Dine In/Take Away dilewati.</div>';
+  if (p.noLoc) html += '<div class="warn">' + p.noLoc + ' pesan di akhir daftar tidak punya lokasi, jadi tidak dimasukkan.</div>';
+  if (!start) html += '<div class="warn">Titik berangkat belum diisi: urutan dimulai dari titik pertama, bukan dari warung.</div>';
+  var url = routeUrl(stops, start);
+  html += '<div class="row">' + (url ? '<a class="btn" target="_blank" rel="noopener" href="' + url + '">Buka rute lengkap di Google Maps</a>' : '') + '<button class="sec" id="btnCopy" type="button">Salin lembar antar</button></div>';
+  if (stops.filter(function(s){ return s.c; }).length > 10) html += '<div class="warn">Google Maps hanya memuat sekitar 10 titik per rute. Bagi ke dua keberangkatan.</div>';
+  html += '</div>';
+
+  var txt = 'LEMBAR ANTAR GEPREK ASYIR\n';
+  stops.forEach(function(s, i){
+    var f = s.orders[0];
+    var names = s.orders.map(function(o){ return o.nama; }).filter(Boolean).join(', ');
+    var hint = ''; s.orders.forEach(function(o){ if (!hint && o.hint) hint = o.hint; });
+    var title = [f.imarah && (/^imar/i.test(f.imarah) ? f.imarah : 'Imarah ' + f.imarah), f.jalan, f.area].filter(Boolean).join(' – ') || hint || names || 'Titik antar';
+    html += '<div class="card stop"><h3><span class="num">' + (i + 1) + '</span>' + esc(title) + (s.orders.length > 1 ? '<span class="tag">' + s.orders.length + ' pesanan, 1 alamat</span>' : '') + '</h3>';
+    txt += '\n' + (i + 1) + '. ' + title + '\n';
+    s.orders.forEach(function(o){
+      var info = [o.total && ('Total ' + o.total), o.pay].filter(Boolean).join(' • ');
+      html += '<div class="ord">' + (o.nama ? '<b>' + esc(o.nama) + '</b>' : '<b class="mut">Tanpa nama</b>') +
+        (info ? '<div class="mut">' + esc(info) + '</div>' : '') +
+        (!o.web && o.raw ? '<div class="mut">Pesan: ' + esc(o.raw) + '</div>' : '') +
+        (o.note ? '<div>Catatan: ' + esc(o.note) + '</div>' : '') + '</div>';
+      txt += '   - ' + (o.nama || 'Tanpa nama') + (info ? ' (' + info + ')' : '') + (o.note ? ' | Catatan: ' + o.note : '') + (!o.web && o.raw ? ' | ' + o.raw : '') + '\n';
+    });
+    if (s.c) html += '<div class="row"><a class="btn sec" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + pt(s.c) + '">Navigasi ke titik ini</a></div>';
+    else {
+      var lk = ''; s.orders.forEach(function(o){ if (!lk && o.link) lk = o.link; });
+      html += '<div class="warn">Koordinat lokasi tidak terbaca (biasanya link pendek maps.app.goo.gl). Titik ini ditaruh paling akhir.</div>' +
+        (lk ? '<div class="row"><a class="btn sec" target="_blank" rel="noopener" href="' + esc(lk) + '">Buka lokasi pelanggan</a></div>' : '');
+    }
+    html += '</div>';
+  });
+  lastText = txt;
+  out.innerHTML = html;
+  $('btnCopy').onclick = function(){
+    var b = this;
+    var done = function(){ b.textContent = 'Tersalin'; setTimeout(function(){ b.textContent = 'Salin lembar antar'; }, 1500); };
+    if (navigator.clipboard) navigator.clipboard.writeText(lastText).then(done, function(){});
+  };
+}
+
+function saveStart(){
+  try { localStorage.setItem('asyir_start', $('start').value); } catch (e) {}
+  var c = coordsFrom($('start').value);
+  $('startInfo').textContent = c ? 'Titik berangkat tersimpan di perangkat ini.' : ($('start').value ? 'Koordinat belum terbaca.' : '');
+}
+
+$('btnGo').onclick = render;
+$('btnClear').onclick = function(){ $('input').value = ''; $('out').innerHTML = ''; };
+$('start').oninput = saveStart;
+$('btnGps').onclick = function(){
+  if (!navigator.geolocation) { $('startInfo').textContent = 'Perangkat tidak mendukung lokasi.'; return; }
+  navigator.geolocation.getCurrentPosition(function(pos){
+    $('start').value = pos.coords.latitude.toFixed(6) + ',' + pos.coords.longitude.toFixed(6);
+    saveStart();
+  }, function(){ $('startInfo').textContent = 'Izin lokasi ditolak. Tempel link Maps warung secara manual.'; });
+};
+try { var sv = localStorage.getItem('asyir_start'); if (sv) { $('start').value = sv; saveStart(); } } catch (e) {}
+</script>
+</body>
+</html>
