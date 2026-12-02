@@ -146,6 +146,7 @@ function build(t){
     area: field(t, 'Area'), imarah: field(t, 'Imarah'), jalan: field(t, 'Jalan'), note: field(t, 'Catatan'),
     pay: pay, total: tot ? clean(tot[1]) : '',
     c: locFrom(t), link: firstUrl(t),
+    num: ((t.match(/imar(?:ah|oh)\s*:?\s*\*?(\d+)/i) || [])[1] || ''), low: t.toLowerCase(),
     web: /^\s*\*?TAUSIL\*?\s*$/im.test(t),
     raw: clean(t.replace(URL_RE, '').replace(/\s+/g, ' ')).slice(0, 220)
   };
@@ -172,13 +173,65 @@ function dist(a, b){
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+// ===== DAFTAR IMARAH ASYIR: satu baris per imarah, format  Nama | lat,lng  =====
+var IM_DATA = [
+"Imarah 6 | 30.047148508840365, 31.371920671825507",
+"Imarah 21 | 30.047229, 31.372476",
+"Imarah 20 | 30.047249, 31.372636",
+"Imarah 22 | 30.047141, 31.372278",
+"Imarah 560 | 30.048077689016402, 31.375610656427202",
+"Imarah 540 | 30.0480324, 31.3748918",
+"Imarah 430 | 30.047080498823814, 31.378357238467053",
+"Imarah 41 | 30.046424118078296, 31.37163032269734",
+"Imarah 51 | 30.04630512710469, 31.371891838077136",
+"Imarah 4 Bitrul | 30.046421, 31.373253",
+"Imarah 3 Bitrul | 30.046432, 31.373365",
+"Imarah 2 Bitrul | 30.046461840327648, 31.373559690838896",
+"Imarah 1 Bitrul | 30.04647402963421, 31.37371257674972",
+"Imarah 3 Masakin Giza | 30.046934227933026, 31.375408149661208",
+"Imarah 2 Masakin Giza | 30.046957445547765, 31.375625408587116",
+"Imarah 1 Masakin Giza | 30.04697834139636, 31.375809139901005"
+];
+var IM = IM_DATA.map(function(l){
+  var p = l.split('|'), c = locFrom(p[1]), m = p[0].match(/(\d+)\s*(.*)$/);
+  return c && m ? { n: p[0].trim(), num: m[1], tag: (m[2].toLowerCase().split(' ')[0] || ''), lat: c.lat, lng: c.lng } : null;
+}).filter(Boolean);
+
+function tagIn(low, tag){ return (tag === 'masakin' ? /mas?akin/ : new RegExp(tag)).test(low); }
+
+function matchIm(o){
+  if (!o.c || !IM.length) return null;
+  var cand = IM;
+  if (o.num) {
+    var byNum = IM.filter(function(m){ return m.num === o.num; });
+    if (!byNum.length) return null;
+    cand = byNum;
+  }
+  var tags = []; IM.forEach(function(m){ if (m.tag && tags.indexOf(m.tag) < 0 && tagIn(o.low, m.tag)) tags.push(m.tag); });
+  if (tags.length) { var byTag = cand.filter(function(m){ return tags.indexOf(m.tag) > -1; }); if (byTag.length) cand = byTag; }
+  var ds = cand.map(function(m){ return { m: m, d: dist(o.c, m) }; }).sort(function(x, y){ return x.d - y.d; });
+  if (ds[0].d > (o.num ? 150 : 70)) return null;
+  var amb = '';
+  if (!o.num && !tags.length && ds[1] && ds[1].d - ds[0].d < 15) amb = ds[1].m.n;
+  return { m: ds[0].m, amb: amb };
+}
+
 function group(orders){
-  var stops = [];
+  var stops = [], byIm = {};
   orders.forEach(function(o){
+    var r = matchIm(o);
+    if (r) {
+      var st = byIm[r.m.n];
+      if (!st) { st = { orders: [], c: { lat: r.m.lat, lng: r.m.lng }, key: '', pts: [], im: r.m.n }; byIm[r.m.n] = st; stops.push(st); }
+      st.orders.push(o);
+      if (r.amb) st.amb = r.amb;
+      return;
+    }
     var key = norm(o.imarah) + '|' + norm(o.jalan);
     var hit = null;
     for (var i = 0; i < stops.length && !hit; i++) {
       var s = stops[i];
+      if (s.im) continue;
       if (o.c && s.c && dist(o.c, s.c) <= RADIUS_M) hit = s;
       else if (!o.c && !s.c && key !== '|' && s.key === key) hit = s;
     }
@@ -245,8 +298,8 @@ function render(){
     var f = s.orders[0];
     var names = s.orders.map(function(o){ return o.nama; }).filter(Boolean).join(', ');
     var hint = ''; s.orders.forEach(function(o){ if (!hint && o.hint) hint = o.hint; });
-    var title = [f.imarah && (/^imar/i.test(f.imarah) ? f.imarah : 'Imarah ' + f.imarah), f.jalan, f.area].filter(Boolean).join(' – ') || hint || names || 'Titik antar';
-    html += '<div class="card stop"><h3><span class="num">' + (i + 1) + '</span>' + esc(title) + (s.orders.length > 1 ? '<span class="tag">' + s.orders.length + ' pesanan, 1 alamat</span>' : '') + '</h3>';
+    var title = s.im || [f.imarah && (/^imar/i.test(f.imarah) ? f.imarah : 'Imarah ' + f.imarah), f.jalan, f.area].filter(Boolean).join(' – ') || hint || names || 'Titik antar';
+    html += '<div class="card stop"><h3><span class="num">' + (i + 1) + '</span>' + esc(title) + (s.amb ? '<span class="tag">perkiraan, bisa juga ' + esc(s.amb) + '</span>' : '') + (s.orders.length > 1 ? '<span class="tag">' + s.orders.length + ' pesanan, 1 alamat</span>' : '') + '</h3>';
     txt += '\n' + (i + 1) + '. ' + title + '\n';
     s.orders.forEach(function(o){
       var info = [o.total && ('Total ' + o.total), o.pay].filter(Boolean).join(' • ');
