@@ -22,6 +22,7 @@ h1{font-size:.95rem;margin:0 0 8px;color:#8b050b}
 .pin.bitrul{background:#b7791f}
 .pin.masakin{background:#1f5f8b}
 .pin.iskan{background:#2f7d4f}
+.pin.rasul{background:#7b4fa3}
 .pin small{font-size:8px;margin-left:1px}
 .pop b{display:block;margin-bottom:6px}
 .pop a{display:block;margin-top:4px;color:#c90106;font-weight:700}
@@ -37,7 +38,7 @@ h1{font-size:.95rem;margin:0 0 8px;color:#8b050b}
       <button id="loc" type="button">Lokasiku</button>
     </div>
     <div id="res"></div>
-    <div class="legend"><i style="background:#c90106"></i>Imarah<i style="background:#b7791f"></i>Bitrul<i style="background:#1f5f8b"></i>Masakin<i style="background:#2f7d4f"></i>Iskan</div>
+    <div class="legend"><i style="background:#c90106"></i>Imarah<i style="background:#b7791f"></i>Bitrul<i style="background:#1f5f8b"></i>Masakin<i style="background:#2f7d4f"></i>Iskan<i style="background:#7b4fa3"></i>Rasul</div>
   </div>
 </div>
 
@@ -45,12 +46,17 @@ h1{font-size:.95rem;margin:0 0 8px;color:#8b050b}
 <script>
 // ===== DAFTAR IMARAH ASYIR: satu baris per imarah, format  Nama | lat,lng  =====
 var IM_DATA = [
+"Imarah 3 Rasul | 30.045751, 31.374353",
+"Imarah 4 Rasul | 30.045736, 31.374567",
 "Imarah 5 | 30.047495, 31.371899",
+"Imarah 5 Rasul | 30.045585, 31.374617",
 "Imarah 6 | 30.047149, 31.371921",
-"Imarah 7 | 30.047126, 31.371816",
-"Imarah 8 | 30.047123, 31.371696",
-"Imarah 9 | 30.047096, 31.371486",
-"Imarah 10 | 30.047164, 31.371282",
+"Imarah 6 Rasul | 30.045541, 31.374353",
+"Imarah 7 | 30.047121, 31.371704",
+"Imarah 8 | 30.047087, 31.371453",
+"Imarah 8 Rasul | 30.045722, 31.374109",
+"Imarah 9 | 30.047167, 31.371292",
+"Imarah 10 | 30.047519, 31.371154",
 "Imarah 20 | 30.047249, 31.372636",
 "Imarah 21 | 30.047229, 31.372476",
 "Imarah 22 | 30.047141, 31.372278",
@@ -59,9 +65,25 @@ var IM_DATA = [
 "Imarah 35 | 30.046753, 31.371459",
 "Imarah 36 | 30.046853, 31.371557",
 "Imarah 37 | 30.046884, 31.371769",
+"Imarah 38 | 30.046811, 31.371922",
+"Imarah 39 | 30.046569, 31.371992",
+"Imarah 40 | 30.046467, 31.371861",
 "Imarah 41 | 30.046421, 31.371602",
 "Imarah 42 | 30.046507, 31.371485",
+"Imarah 43 | 30.047030, 31.372421",
+"Imarah 44 | 30.046934, 31.372695",
+"Imarah 45 | 30.046708, 31.372827",
+"Imarah 46 | 30.046500, 31.372529",
+"Imarah 47 | 30.046645, 31.372360",
+"Imarah 48 | 30.046839, 31.372377",
+"Imarah 49 | 30.046282, 31.371679",
+"Imarah 50 | 30.046307, 31.371783",
 "Imarah 51 | 30.046305, 31.371892",
+"Imarah 53 | 30.045811, 31.371985",
+"Imarah 54 | 30.045784, 31.371747",
+"Imarah 55 | 30.046030, 31.371783",
+"Imarah 56 | 30.045960, 31.371639",
+"Imarah 57 | 30.046017, 31.371975",
 "Imarah 63 | 30.045593, 31.371748",
 "Imarah 64 | 30.045615, 31.371982",
 "Imarah 65 | 30.045631, 31.372099",
@@ -69,8 +91,25 @@ var IM_DATA = [
 "Imarah 67 | 30.045666, 31.372403",
 "Imarah 68 | 30.045691, 31.372628",
 "Imarah 69 | 30.045703, 31.372736",
+"Imarah 71 | 30.045328, 31.373003",
+"Imarah 72 | 30.045169, 31.373035",
+"Imarah 73 | 30.044978, 31.373042",
 "Imarah 70 | 30.045729, 31.372966",
+"Imarah 79 | 30.045091, 31.371802",
+"Imarah 80 | 30.045263, 31.371766",
+"Imarah 81 | 30.045373, 31.372045",
+"Imarah 82 | 30.045166, 31.372089",
+"Imarah 83 | 30.044999, 31.372123",
 "Imarah 84 | 30.044972, 31.372756",
+"Imarah 85 | 30.045248, 31.372789",
+"Imarah 87 | 30.044936, 31.371813",
+"Imarah 93 | 30.045666, 31.373857",
+"Imarah 94 | 30.045375, 31.373897",
+"Imarah 95 | 30.045302, 31.373904",
+"Imarah 96 | 30.045081, 31.373933",
+"Imarah 103 | 30.045023, 31.373263",
+"Imarah 104 | 30.045219, 31.373231",
+"Imarah 114 | 30.044988, 31.374118",
 "Imarah 504 | 30.047458, 31.371424",
 "Imarah 505 | 30.047469, 31.371588",
 "Imarah 511 | 30.047614, 31.372276",
