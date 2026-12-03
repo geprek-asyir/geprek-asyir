@@ -1,0 +1,21 @@
+{
+  "name": "Geprek Asyir – Peta & Rute Tausil",
+  "short_name": "Asyir Rute",
+  "description": "Peta alamat dan pembuat rute antar Geprek Asyir",
+  "lang": "id",
+  "start_url": "./asyir.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6e7cb",
+  "theme_color": "#c90106",
+  "icons": [
+    { "src": "asyir-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "asyir-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "asyir-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Peta", "url": "./asyir.html#peta", "icons": [{ "src": "asyir-icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Rute", "url": "./asyir.html#rute", "icons": [{ "src": "asyir-icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}

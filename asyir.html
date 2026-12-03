@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Geprek Asyir – Peta &amp; Rute Tausil</title>
+<link rel="manifest" href="asyir-manifest.json">
+<meta name="theme-color" content="#c90106">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Asyir Rute">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="asyir-icon-180.png">
+<link rel="icon" type="image/png" href="asyir-icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
 html{height:100%}
@@ -1353,6 +1361,7 @@ window.showTab = function(name){
 tabPeta.onclick = function(){ window.showTab('peta'); };
 tabRute.onclick = function(){ window.showTab('rute'); };
 if (location.hash === '#rute') window.showTab('rute');
+if ('serviceWorker' in navigator) { window.addEventListener('load', function(){ navigator.serviceWorker.register('asyir-sw.js').catch(function(){}); }); }
 </script>
 </body>
 </html>
