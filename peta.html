@@ -443,6 +443,10 @@ IM.forEach(function(m){
     .addTo(map).bindPopup(function(){ return popupHtml(m); });
 });
 
+var WARUNG = { n: 'Geprek Asyir', lat: 30.0472961, lng: 31.3723662, biz: '' };
+L.marker([WARUNG.lat, WARUNG.lng], { icon: L.divIcon({ className: 'pin warung', html: '\ud83c\udf57', iconSize: [38, 38], iconAnchor: [19, 19] }), zIndexOffset: 1000 })
+  .addTo(map).bindPopup(function(){ return popupHtml(WARUNG); });
+
 var labels = L.layerGroup().addTo(map);
 function refreshLabels(){
   labels.clearLayers();
